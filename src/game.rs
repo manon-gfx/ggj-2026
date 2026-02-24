@@ -118,10 +118,19 @@ pub enum MouseButton {
 }
 
 #[derive(Debug, Clone)]
+struct InventoryMask {
+    color: crate::bitmap::ColorChannel,
+    sprite_inventory: Bitmap,
+    sprite_inventory_activated: Bitmap,
+    sprite_key_keyboard: Bitmap,
+    sprite_key_controller: Bitmap,
+}
+
+#[derive(Debug, Clone)]
 struct PlayerInventory {
     tile_size: i32,
     position_on_screen: Vec2,
-    masks: Vec<MaskObject>,
+    masks: Vec<InventoryMask>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -184,10 +193,6 @@ struct MaskObject {
     aabb: Aabb,
     color: crate::bitmap::ColorChannel,
     sprite_scene: Bitmap,
-    sprite_inventory: Bitmap,
-    sprite_inventory_activated: Bitmap,
-    sprite_key_keyboard: Bitmap,
-    sprite_key_controller: Bitmap,
     visible: bool,
 }
 impl MaskObject {
@@ -409,6 +414,10 @@ pub struct Game {
     was_player_walking: bool,
     time: f32,
 
+    red_inventory_mask: InventoryMask,
+    green_inventory_mask: InventoryMask,
+    blue_inventory_mask: InventoryMask,
+
     player_uses_controller: bool,
 
     jump_key_hint_delay: f32,
@@ -588,12 +597,6 @@ impl Game {
             },
             color: crate::bitmap::RED,
             sprite_scene: Bitmap::load("assets/sprites/red_mask_in_scene.png"),
-            sprite_inventory: Bitmap::load("assets/sprites/red_mask_in_bag.png"),
-            sprite_inventory_activated: Bitmap::load(
-                "assets/sprites/red_mask_in_bag_activated.png",
-            ),
-            sprite_key_keyboard: Bitmap::load("assets/sprites/red-r.png"),
-            sprite_key_controller: Bitmap::load("assets/sprites/red-b.png"),
             visible: true,
         };
 
@@ -605,12 +608,6 @@ impl Game {
             },
             color: crate::bitmap::GREEN,
             sprite_scene: Bitmap::load("assets/sprites/green_mask_in_scene.png"),
-            sprite_inventory: Bitmap::load("assets/sprites/green_mask_in_bag.png"),
-            sprite_inventory_activated: Bitmap::load(
-                "assets/sprites/green_mask_in_bag_activated.png",
-            ),
-            sprite_key_keyboard: Bitmap::load("assets/sprites/green-g.png"),
-            sprite_key_controller: Bitmap::load("assets/sprites/green-a.png"),
 
             visible: true,
         };
@@ -623,12 +620,6 @@ impl Game {
             },
             color: crate::bitmap::BLUE,
             sprite_scene: Bitmap::load("assets/sprites/blue_mask_in_scene.png"),
-            sprite_inventory: Bitmap::load("assets/sprites/blue_mask_in_bag.png"),
-            sprite_inventory_activated: Bitmap::load(
-                "assets/sprites/blue_mask_in_bag_activated.png",
-            ),
-            sprite_key_keyboard: Bitmap::load("assets/sprites/blue-b.png"),
-            sprite_key_controller: Bitmap::load("assets/sprites/blue-x.png"),
             visible: true,
         };
 
@@ -640,12 +631,6 @@ impl Game {
             },
             color: crate::bitmap::YELLOW,
             sprite_scene: Bitmap::load("assets/sprites/king_mask_in_scene.png"),
-            sprite_inventory: Bitmap::load("assets/sprites/king_mask_in_scene.png"), // not used
-            sprite_inventory_activated: Bitmap::load(
-                "assets/sprites/king_mask_in_scene.png", // not used
-            ),
-            sprite_key_keyboard: Bitmap::load("assets/sprites/red-r.png"), // not used
-            sprite_key_controller: Bitmap::load("assets/sprites/red-b.png"), // not used
             visible: true,
         };
 
@@ -759,6 +744,34 @@ impl Game {
             seconds_per_frame: 1.0 / 24.0,
         };
 
+        let red_inventory_mask = InventoryMask {
+            color: bitmap::RED,
+            sprite_inventory: Bitmap::load("assets/sprites/red_mask_in_bag.png"),
+            sprite_inventory_activated: Bitmap::load(
+                "assets/sprites/red_mask_in_bag_activated.png",
+            ),
+            sprite_key_keyboard: Bitmap::load("assets/sprites/red-r.png"),
+            sprite_key_controller: Bitmap::load("assets/sprites/red-b.png"),
+        };
+        let green_inventory_mask = InventoryMask {
+            color: bitmap::GREEN,
+            sprite_inventory: Bitmap::load("assets/sprites/green_mask_in_bag.png"),
+            sprite_inventory_activated: Bitmap::load(
+                "assets/sprites/green_mask_in_bag_activated.png",
+            ),
+            sprite_key_keyboard: Bitmap::load("assets/sprites/green-g.png"),
+            sprite_key_controller: Bitmap::load("assets/sprites/green-a.png"),
+        };
+        let blue_inventory_mask = InventoryMask {
+            color: bitmap::BLUE,
+            sprite_inventory: Bitmap::load("assets/sprites/blue_mask_in_bag.png"),
+            sprite_inventory_activated: Bitmap::load(
+                "assets/sprites/blue_mask_in_bag_activated.png",
+            ),
+            sprite_key_keyboard: Bitmap::load("assets/sprites/blue-b.png"),
+            sprite_key_controller: Bitmap::load("assets/sprites/blue-x.png"),
+        };
+
         let mut game = Self {
             reset_game_bool_hack: false,
             audio: if ENABLE_AUDIO {
@@ -833,6 +846,10 @@ impl Game {
             was_player_walking: false,
             time: 0.0,
 
+            red_inventory_mask,
+            green_inventory_mask,
+            blue_inventory_mask,
+
             jump_key_hint_delay: 4.0,
             check_if_should_show_jump_key: true,
 
@@ -891,25 +908,31 @@ impl Game {
         if let Some(save_state) = &self.save_state {
             self.player.position = save_state.player_position;
             if save_state.has_red_mask {
+                self.player_inventory
+                    .masks
+                    .push(self.red_inventory_mask.clone());
                 for mask in self.mask_game_objects.iter_mut() {
                     if mask.color == bitmap::RED {
-                        self.player_inventory.masks.push(mask.clone());
                         mask.visible = false;
                     }
                 }
             }
             if save_state.has_blue_mask {
+                self.player_inventory
+                    .masks
+                    .push(self.blue_inventory_mask.clone());
                 for mask in self.mask_game_objects.iter_mut() {
                     if mask.color == bitmap::BLUE {
-                        self.player_inventory.masks.push(mask.clone());
                         mask.visible = false;
                     }
                 }
             }
             if save_state.has_green_mask {
+                self.player_inventory
+                    .masks
+                    .push(self.green_inventory_mask.clone());
                 for mask in self.mask_game_objects.iter_mut() {
                     if mask.color == bitmap::GREEN {
-                        self.player_inventory.masks.push(mask.clone());
                         mask.visible = false;
                     }
                 }
@@ -1707,7 +1730,12 @@ impl Game {
                         return;
                     }
 
-                    self.player_inventory.masks.push(mask.clone());
+                    self.player_inventory.masks.push(match mask.color {
+                        bitmap::RED => self.red_inventory_mask.clone(),
+                        bitmap::GREEN => self.green_inventory_mask.clone(),
+                        bitmap::BLUE => self.blue_inventory_mask.clone(),
+                        _ => panic!("No matching inventory mask for mask object color"),
+                    });
 
                     if let Some(audio) = &self.audio {
                         audio
