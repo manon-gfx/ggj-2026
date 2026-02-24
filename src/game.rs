@@ -192,10 +192,25 @@ struct MaskObject {
     position: Vec2,
     aabb: Aabb,
     color: crate::bitmap::ColorChannel,
-    sprite_scene: Bitmap,
+    sprite_scene: Rc<Bitmap>,
     visible: bool,
 }
 impl MaskObject {
+    fn new(position: Vec2, color: crate::bitmap::ColorChannel, bitmap: Rc<Bitmap>) -> Self {
+        const MASK_SPRITE_SIZE: f32 = 16.0;
+
+        Self {
+            position,
+            aabb: Aabb {
+                min: Vec2::ZERO,
+                max: vec2(MASK_SPRITE_SIZE, MASK_SPRITE_SIZE) - 1.0,
+            },
+            color,
+            sprite_scene: bitmap,
+            visible: true,
+        }
+    }
+
     fn aabb_world_space(&self) -> Aabb {
         Aabb {
             min: self.aabb.min + self.position,
@@ -399,6 +414,11 @@ pub struct Game {
     savepoint_objects: Vec<SaveGamePoint>,
     enemies: Vec<Enemy>,
 
+    mask_red_bitmap: Rc<Bitmap>,
+    mask_green_bitmap: Rc<Bitmap>,
+    mask_blue_bitmap: Rc<Bitmap>,
+    mask_golden_bitmap: Rc<Bitmap>,
+
     enemy_sprite_red: Sprite,
     enemy_sprite_green: Sprite,
     enemy_sprite_blue: Sprite,
@@ -587,52 +607,33 @@ impl Game {
 
         let level = Level::from_file(std::path::Path::new("assets/levels/level0.zip"));
         let tile_map = level.tile_map.clone();
+
+        let mask_red_bitmap = Rc::new(Bitmap::load("assets/sprites/red_mask_in_scene.png"));
+        let mask_green_bitmap = Rc::new(Bitmap::load("assets/sprites/green_mask_in_scene.png"));
+        let mask_blue_bitmap = Rc::new(Bitmap::load("assets/sprites/blue_mask_in_scene.png"));
+        let mask_golden_bitmap = Rc::new(Bitmap::load("assets/sprites/king_mask_in_scene.png"));
+
         // Game objects for masks
-        pub const MASK_SPRITE_SIZE: f32 = 16.0;
-        let red_mask = MaskObject {
-            position: vec2(2652.0, 2168.0),
-            aabb: Aabb {
-                min: Vec2::ZERO,
-                max: vec2(MASK_SPRITE_SIZE, MASK_SPRITE_SIZE),
-            },
-            color: crate::bitmap::RED,
-            sprite_scene: Bitmap::load("assets/sprites/red_mask_in_scene.png"),
-            visible: true,
-        };
-
-        let green_mask = MaskObject {
-            position: vec2(2037.0, 1872.0),
-            aabb: Aabb {
-                min: Vec2::ZERO,
-                max: vec2(MASK_SPRITE_SIZE, MASK_SPRITE_SIZE),
-            },
-            color: crate::bitmap::GREEN,
-            sprite_scene: Bitmap::load("assets/sprites/green_mask_in_scene.png"),
-
-            visible: true,
-        };
-
-        let blue_mask = MaskObject {
-            position: vec2(2503.0, 1872.0),
-            aabb: Aabb {
-                min: Vec2::ZERO,
-                max: vec2(MASK_SPRITE_SIZE, MASK_SPRITE_SIZE),
-            },
-            color: crate::bitmap::BLUE,
-            sprite_scene: Bitmap::load("assets/sprites/blue_mask_in_scene.png"),
-            visible: true,
-        };
-
-        let golden_mask = MaskObject {
-            position: vec2(2618.0, 2112.0),
-            aabb: Aabb {
-                min: Vec2::ZERO,
-                max: vec2(MASK_SPRITE_SIZE, MASK_SPRITE_SIZE),
-            },
-            color: crate::bitmap::YELLOW,
-            sprite_scene: Bitmap::load("assets/sprites/king_mask_in_scene.png"),
-            visible: true,
-        };
+        let red_mask = MaskObject::new(
+            vec2(2652.0, 2168.0),
+            crate::bitmap::RED,
+            mask_red_bitmap.clone(),
+        );
+        let green_mask = MaskObject::new(
+            vec2(2037.0, 1872.0),
+            crate::bitmap::GREEN,
+            mask_green_bitmap.clone(),
+        );
+        let blue_mask = MaskObject::new(
+            vec2(2503.0, 1872.0),
+            crate::bitmap::BLUE,
+            mask_blue_bitmap.clone(),
+        );
+        let golden_mask = MaskObject::new(
+            vec2(2618.0, 2112.0),
+            crate::bitmap::YELLOW,
+            mask_golden_bitmap.clone(),
+        );
 
         let sprite_save_off = Rc::new(Bitmap::load("assets/sprites/savepoint_off.png"));
         let sprite_save_on = Rc::new(Bitmap::load("assets/sprites/savepoint_on.png"));
@@ -810,6 +811,11 @@ impl Game {
             mask_game_objects: vec![red_mask, green_mask, blue_mask, golden_mask],
             savepoint_objects: vec![savepoint_1, savepoint_2],
             enemies: vec![],
+
+            mask_red_bitmap,
+            mask_green_bitmap,
+            mask_blue_bitmap,
+            mask_golden_bitmap,
 
             enemy_sprite_white,
             enemy_sprite_red,
@@ -1018,7 +1024,26 @@ impl Game {
                                     self.sprite_save_on.clone(),
                                 ));
                             }
-                            _ => todo!(),
+                            ObjectType::MaskRed => self.mask_game_objects.push(MaskObject::new(
+                                spawn.position,
+                                bitmap::RED,
+                                self.mask_red_bitmap.clone(),
+                            )),
+                            ObjectType::MaskGreen => self.mask_game_objects.push(MaskObject::new(
+                                spawn.position,
+                                bitmap::GREEN,
+                                self.mask_green_bitmap.clone(),
+                            )),
+                            ObjectType::MaskBlue => self.mask_game_objects.push(MaskObject::new(
+                                spawn.position,
+                                bitmap::BLUE,
+                                self.mask_blue_bitmap.clone(),
+                            )),
+                            ObjectType::MaskGold => self.mask_game_objects.push(MaskObject::new(
+                                spawn.position,
+                                bitmap::YELLOW,
+                                self.mask_golden_bitmap.clone(),
+                            )),
                         }
                     }
                 }
